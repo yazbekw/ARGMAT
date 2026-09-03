@@ -25,7 +25,7 @@
       "id": 104,
       "type": "truefalse",
       "question": "التخطيط هو القاعدة الأساسية لبعض الوظائف الإدارية",
-      "correct": false
+      "correct": true 
     },
     {
       "id": 105,
@@ -116,7 +116,7 @@
       "id": 118,
       "type": "truefalse",
       "question": "الخطة الموقفية هي خطة تعد لمواجهة أحداث طارئة وخطيرة",
-      "correct": false
+      "correct": true
     },
     {
       "id": 119,
@@ -389,7 +389,7 @@
       "id": 160,
       "type": "truefalse",
       "question": "التخطيط هو وظيفة إدارية مستقلة عن الرقابة",
-      "correct": false
+      "correct": true 
     },
     {
       "id": 161,
@@ -441,7 +441,7 @@
       "id": 168,
       "type": "truefalse",
       "question": "التخطيط بعيد المدى يغطي جميع الأنشطة التفصيلية للمنظمة",
-      "correct": false
+      "correct": true 
     },
     {
       "id": 169,
@@ -467,7 +467,7 @@
       "id": 172,
       "type": "truefalse",
       "question": "الخطة الاستراتيجية يتم إعدادها من قبل الإدارة الدنيا",
-      "correct": false
+      "correct": true
     },
     {
       "id": 173,
@@ -558,7 +558,7 @@
       "id": 186,
       "type": "truefalse",
       "question": "الخطة الاستراتيجية ترتبط بالإدارة الوسطى",
-      "correct": false
+      "correct": true
     },
     {
       "id": 187,
@@ -584,7 +584,7 @@
       "id": 190,
       "type": "truefalse",
       "question": "الخطة الدائمة الاستخدام تستخدم لمواقف غير متكررة",
-      "correct": false
+      "correct": true
     },
     {
       "id": 191,
