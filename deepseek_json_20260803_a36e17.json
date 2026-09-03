@@ -272,7 +272,7 @@
       "id": 642,
       "type": "truefalse",
       "question": "الرائد هو من يكتفي بحلم امتلاك عمل صغير وإدارته",
-      "correct": true
+      "correct": false 
     },
     {
       "id": 643,
