@@ -139,6 +139,7 @@ def get_db_connection():
     return sqlite3.connect(DB_PATH)
 
 # ======================== تحميل الأسئلة مع منع التكرار ========================
+
 def load_questions_from_json():
     conn = get_db_connection()
     c = conn.cursor()
@@ -148,14 +149,8 @@ def load_questions_from_json():
     files = glob.glob(pattern)
     files = [f for f in files if not f.endswith('_export.csv') and 'user_data' not in f]
     
-    def extract_num(f):
-        nums = re.findall(r'\d+', f)
-        return int(nums[0]) if nums else float('inf')
-    files.sort(key=extract_num)
-    
-    count = 0
-    seen_questions = set()  # لتخزين نصوص الأسئلة التي تم تحميلها
-    duplicates = 0
+    # تجميع كل الأسئلة من جميع الملفات في قاموس مؤقت
+    all_versions = {}  # المفتاح: نص السؤال، القيمة: قائمة من النسخ (كل نسخة عبارة عن قاموس)
     
     for file in files:
         try:
@@ -176,15 +171,9 @@ def load_questions_from_json():
                 if not q.get('question'):
                     continue
                 
-                # التحقق من التكرار بناءً على نص السؤال
                 question_text = q['question'].strip()
-                if question_text in seen_questions:
-                    duplicates += 1
-                    logger.warning(f"⚠️ تم تخطي سؤال مكرر من {file}: {question_text[:50]}...")
-                    continue
-                seen_questions.add(question_text)
                 
-                # معالجة أسئلة truefalse
+                # استخراج الخيارات والإجابة
                 if q.get('type') == 'truefalse':
                     options_list = ["صحيح", "خطأ"]
                     correct_val = q.get('correct')
@@ -206,19 +195,74 @@ def load_questions_from_json():
                     if answer_idx < 0 or answer_idx >= len(options_list):
                         answer_idx = 0
                 
-                options_json = json.dumps(options_list)
-                c.execute(
-                    "INSERT INTO questions (question, options, answer, explanation, category) VALUES (?, ?, ?, ?, ?)",
-                    (q['question'], options_json, answer_idx, q.get('explanation', ''), file_category)
-                )
-                count += 1
+                # تخزين النسخة في القاموس
+                version = {
+                    'question': q['question'],
+                    'options': options_list,
+                    'answer': answer_idx,
+                    'explanation': q.get('explanation', ''),
+                    'category': file_category,
+                    'source_file': os.path.basename(file),
+                    'num_options': len(options_list)
+                }
+                
+                if question_text not in all_versions:
+                    all_versions[question_text] = []
+                all_versions[question_text].append(version)
+                
         except Exception as e:
             logger.error(f"خطأ في تحميل {file}: {e}")
+    
+    # الآن نقوم باختيار النسخة الفائزة لكل سؤال باستخدام آلية التصويت
+    final_questions = []
+    duplicates_skipped = 0
+    
+    for question_text, versions in all_versions.items():
+        if len(versions) == 1:
+            # لا يوجد تكرار، نأخذ النسخة الوحيدة
+            final_questions.append(versions[0])
+        else:
+            # تكرار: نطبق آلية التصويت
+            # 1. حساب تكرار كل إجابة
+            answer_votes = {}
+            for v in versions:
+                ans = v['answer']
+                answer_votes[ans] = answer_votes.get(ans, 0) + 1
+            
+            # 2. اختيار الإجابة الأكثر تكراراً
+            max_votes = max(answer_votes.values())
+            most_common_answers = [ans for ans, count in answer_votes.items() if count == max_votes]
+            
+            # 3. إذا كان هناك إجابة واحدة هي الأكثر تكراراً، نختارها
+            if len(most_common_answers) == 1:
+                winning_answer = most_common_answers[0]
+                # نختار النسخة التي تحمل هذه الإجابة ولديها أكبر عدد من الخيارات
+                candidates = [v for v in versions if v['answer'] == winning_answer]
+                best_version = max(candidates, key=lambda x: x['num_options'])
+            else:
+                # تعادل في التصويت: نختار النسخة ذات أكبر عدد من الخيارات
+                best_version = max(versions, key=lambda x: (x['num_options'], x['source_file']))
+                # (في حالة التساوي في عدد الخيارات، نختار حسب اسم الملف)
+            
+            final_questions.append(best_version)
+            if len(versions) > 1:
+                duplicates_skipped += (len(versions) - 1)
+                logger.info(f"🔍 تم حل تعارض للسؤال: {question_text[:50]}... باستخدام الإجابة من {best_version['source_file']}")
+    
+    # إدراج الأسئلة النهائية في قاعدة البيانات
+    count = 0
+    for q in final_questions:
+        c.execute(
+            "INSERT INTO questions (question, options, answer, explanation, category) VALUES (?, ?, ?, ?, ?)",
+            (q['question'], json.dumps(q['options']), q['answer'], q['explanation'], q['category'])
+        )
+        count += 1
+    
     conn.commit()
     conn.close()
-    logger.info(f"✅ تم تحميل {count} سؤال (تم تخطي {duplicates} مكرر)")
+    logger.info(f"✅ تم تحميل {count} سؤال (تم تخطي {duplicates_skipped} نسخة مكررة)")
     return count
-
+    
 def get_all_questions():
     conn = get_db_connection()
     c = conn.cursor()
